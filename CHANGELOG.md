@@ -6,6 +6,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.3]
+
+### Added
+
+- Reload of documents changed on disk: clean tabs reload in place, dirty tabs
+  ask first, saves warn before overwriting and deleted files are marked.
+
 ## [0.1.2]
 
 ### Added
