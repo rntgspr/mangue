@@ -42,11 +42,17 @@ pub struct Document {
     pub(super) selection_highlight: Option<RangeDecorationCollection>,
     /// Import error of the edited XML left in code mode, shown over the canvas.
     pub(super) xml_error: Option<String>,
+    /// Fingerprint of the file as last loaded, saved or acknowledged.
+    pub(super) disk: Option<u64>,
+    /// Whether the bound file disappeared from disk.
+    pub(super) missing: bool,
 }
 
 impl Document {
     /// Creates a document showing `definitions`, loaded from `path` if any.
     pub fn new(definitions: Definitions, path: Option<PathBuf>) -> Self {
+        let path_fingerprint = path.as_deref().and_then(super::persist::fingerprint);
+
         Document {
             definitions: Rc::new(definitions),
             stack: CommandStack::default(),
@@ -64,6 +70,8 @@ impl Document {
             editor: None,
             selection_highlight: None,
             xml_error: None,
+            disk: path_fingerprint,
+            missing: false,
         }
     }
 
@@ -118,6 +126,34 @@ impl Document {
         self.viewports.clear();
         self.plane = self.definitions.plane_owner().cloned();
         self.viewport = Default::default();
+    }
+
+    /// Replaces the model with the file reloaded from disk: history resets to
+    /// a clean state, selection clears, and the viewport and plane survive
+    /// when the plane still exists.
+    pub(super) fn reload_model(&mut self, mut definitions: Definitions, disk: Option<u64>) {
+        let kept = definitions.open_plane(self.plane.as_ref());
+        if !kept {
+            definitions.open_plane(None);
+        }
+
+        self.stack = CommandStack::default();
+        self.definitions = Rc::new(definitions);
+        self.order.take();
+        self.history.clear();
+        self.undone.clear();
+        self.saved = None;
+        self.selection.clear();
+        self.editor = None;
+        self.selection_highlight = None;
+        self.xml_error = None;
+        self.disk = disk;
+        self.missing = false;
+
+        if !kept {
+            self.plane = self.definitions.plane_owner().cloned();
+            self.viewport = self.viewports.get(&self.plane).copied().unwrap_or_default();
+        }
     }
 
     /// File name shown in prompts ("Untitled" for a new diagram).

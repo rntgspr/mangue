@@ -18,6 +18,16 @@ pub fn import_code(xml: &str) -> Result<Definitions, crate::io::ImportError> {
     Ok(defs)
 }
 
+/// Fingerprint of the file bytes at `path`, `None` when it cannot be read.
+pub fn fingerprint(path: &Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+
+    let bytes = std::fs::read(path).ok()?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    Some(hasher.finish())
+}
+
 /// Writes a document with its diagram elements in bpmn-js order.
 pub fn save(path: &Path, defs: &Definitions) -> Result<(), String> {
     let mut ordered = defs.clone();

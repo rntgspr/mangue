@@ -21,7 +21,7 @@ use gpui_component::input::{Editor, RangeDecoration, RangeDecorationStyle};
 impl Canvas {
     /// Commits a pending label edit and drops every interaction state tied
     /// to the diagram being left (gesture, tools, hover, menus, overlays).
-    fn reset_transient(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn reset_transient(&mut self, cx: &mut Context<Self>) {
         self.commit_edit(cx);
         self.gesture = Gesture::Idle;
         self.reset_tools();

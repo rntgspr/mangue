@@ -963,6 +963,9 @@ mod aids;
 #[path = "view_tests_feedback.rs"]
 mod feedback;
 
+#[path = "view_tests_watch.rs"]
+mod watch;
+
 /// A failed open shows a critical alert and leaves a usable, unbound document.
 #[gpui::test]
 fn failed_open_alerts_and_keeps_document(cx: &mut TestAppContext) {

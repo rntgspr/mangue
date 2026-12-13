@@ -175,6 +175,8 @@ pub struct Canvas {
     sidebar_visible: bool,
     /// Kit tree state of the sidebar, rebuilt from `tree` and `expanded`.
     sidebar_tree: gpui::Entity<TreeState>,
+    /// Whether file watching is paused while a disk-change prompt is open.
+    watch_paused: bool,
 }
 
 impl Canvas {
@@ -227,6 +229,8 @@ impl Canvas {
         })
         .detach();
 
+        Self::watch_files(window, cx);
+
         let this = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             this.update(cx, |canvas, cx| canvas.should_close(window, cx))
@@ -265,6 +269,7 @@ impl Canvas {
             expanded: HashSet::new(),
             sidebar_visible: false,
             sidebar_tree,
+            watch_paused: false,
         }
     }
 
@@ -431,8 +436,9 @@ impl Canvas {
         };
         let name = doc.title_name();
         let marker = if self.is_dirty() { " *" } else { "" };
+        let gone = if doc.missing { " (deleted)" } else { "" };
 
-        format!("{name}{marker} - mangue")
+        format!("{name}{gone}{marker} - mangue")
     }
 
     /// Runs `then` when the document is clean; otherwise asks to Save, Don't
@@ -1623,10 +1629,16 @@ impl Canvas {
             return;
         };
 
+        let Some(then) = self.confirm_overwrite(path.clone(), then, window, cx) else {
+            return;
+        };
+
         match self.write(&path) {
             Ok(()) => {
                 crate::settings::recent::record(&path, cx);
                 self.docs[self.active].mark_saved();
+                self.docs[self.active].disk = super::persist::fingerprint(&path);
+                self.docs[self.active].missing = false;
                 cx.notify();
                 if let Some(then) = then {
                     then(self, window, cx);
@@ -1683,6 +1695,8 @@ impl Canvas {
         match self.write(&path) {
             Ok(()) => {
                 crate::settings::recent::record(&path, cx);
+                self.docs[self.active].disk = super::persist::fingerprint(&path);
+                self.docs[self.active].missing = false;
                 self.docs[self.active].path = Some(path);
                 self.docs[self.active].mark_saved();
                 cx.notify();
@@ -2148,6 +2162,9 @@ mod planes;
 
 #[path = "view_tabs.rs"]
 mod tabs;
+
+#[path = "view_watch.rs"]
+mod watch;
 
 #[cfg(test)]
 #[path = "view_tests.rs"]
